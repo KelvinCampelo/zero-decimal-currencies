@@ -81,6 +81,36 @@ test("Test with no zero decimal currency no round", (t) => {
   t.pass();
 });
 
+test("Truncation preserves the scale of whole and fractional amounts", (t) => {
+  t.is(zeroDecimalCurrencies(10, "USD", false, true), "1000");
+  t.is(zeroDecimalCurrencies(1.1, "USD", false, true), "110");
+  t.is(zeroDecimalCurrencies(1, "KWD", false, true), "1000");
+  t.is(zeroDecimalCurrencies(1.5, "KWD", false, true), "1500");
+  t.is(zeroDecimalCurrencies("1.239", "KWD", false, true), "1230");
+  t.is(zeroDecimalCurrencies(19.99, "USD", false, true), "1999");
+});
+
+test("Smallest units preserve the sign and omit leading zeros", (t) => {
+  t.is(zeroDecimalCurrencies(-5, "USD"), "-500");
+  t.is(zeroDecimalCurrencies(0.05, "USD"), "5");
+  t.is(zeroDecimalCurrencies(-0.059, "USD", false, true), "-5");
+  t.is(toStripeUnit("-0.059", "kwd"), "-60");
+  t.is(zeroDecimalCurrencies(-0.059, "KWD", false, true), "-50");
+});
+
+test("Amounts below the minimum unit and truncated zeros return a single zero", (t) => {
+  t.is(zeroDecimalCurrencies(0.009, "USD"), "0");
+  t.is(zeroDecimalCurrencies(-0.009, "USD"), "0");
+  t.is(zeroDecimalCurrencies(-0.001, "KWD"), "0");
+  t.is(zeroDecimalCurrencies(0.0099999, "KWD", false, true), "0");
+});
+
+test("Display mode keeps the currency precision and the sign", (t) => {
+  t.is(zeroDecimalCurrencies(-5, "USD", true), "-5.00");
+  t.is(zeroDecimalCurrencies(-0.001, "KWD", true), "-0.001");
+  t.is(zeroDecimalCurrencies(1.5, "KWD", true, true), "1.5");
+});
+
 test("Test with no zero decimal currency no round and display to customer", (t) => {
   const zeroDecimal = zeroDecimalCurrencies(15.7784514, "EUR", true, true);
 

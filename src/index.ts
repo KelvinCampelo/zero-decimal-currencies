@@ -140,47 +140,38 @@ export default function exec(
       throw new ZeroDecimalError("The amount cannot be parsed to Float");
     }
 
-    const code = currency.toString().toUpperCase();
+    const { decimals } = getCurrencyInfo(currency);
 
-    if (ZERO_DECIMAL_CURRENCIES.includes(code)) {
+    if (decimals === 0) {
       // Exclude all decimals
       return noRound
         ? toFixedNoRound(amountNum, 0).toString()
         : toFixedRound(amountNum, 0, 2);
-    } else if (THREE_DECIMAL_CURRENCIES.includes(code)) {
-      if (noRound) {
-        return displayMode
-          ? toFixedNoRound(amountNum, 3).toString()
-          : toFixedNoRound(amountNum, 3)
-              .toString()
-              .replace(".", "")
-              .replace(/.$/, "0");
-      } else {
-        if (amountNum < 0.001) {
-          return displayMode ? "0.000" : "0";
-        }
-
-        const amountFixed = displayMode ? amountNum.toFixed(3) : amountNum.toFixed(2);
-
-        return displayMode
-          ? amountFixed
-          : amountFixed.toString().replace(".", "") + "0";
-      }
-    } else {
-      if (noRound) {
-        return displayMode
-          ? toFixedNoRound(amountNum, 2).toString()
-          : toFixedNoRound(amountNum, 2).toString().replace(".", "");
-      } else {
-        return amountNum < 0.01
-          ? displayMode
-            ? "0.00"
-            : "0"
-          : displayMode
-          ? amountNum.toFixed(2)
-          : amountNum.toFixed(2).toString().replace(".", "");
-      }
     }
+
+    const magnitude = Math.abs(amountNum);
+    if (!noRound && magnitude < 10 ** -decimals) {
+      return displayMode ? (0).toFixed(decimals) : "0";
+    }
+
+    if (displayMode) {
+      return noRound
+        ? toFixedNoRound(amountNum, decimals).toString()
+        : amountNum.toFixed(decimals);
+    }
+
+    let fixed = noRound
+      ? toFixedNoRound(magnitude, decimals).toFixed(decimals)
+      : magnitude.toFixed(2);
+
+    // Stripe requires the third fractional digit to be zero.
+    if (decimals === 3) {
+      fixed = noRound ? fixed.slice(0, -1) + "0" : fixed + "0";
+    }
+
+    const digits = fixed.replace(".", "").replace(/^0+/, "");
+    if (!digits) return "0";
+    return amountNum < 0 ? "-" + digits : digits;
   } catch (error) {
     console.error(error);
     throw new ZeroDecimalError("Error processing amount");
